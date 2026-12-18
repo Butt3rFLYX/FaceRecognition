@@ -1,0 +1,4 @@
+# Photos of people stay on your own computer.
+known_faces/
+__pycache__/
+.pytest_cache/

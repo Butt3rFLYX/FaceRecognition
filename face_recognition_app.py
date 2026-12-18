@@ -1,26 +1,42 @@
 import os
+import sys
+
 import cv2
 import face_recognition
+
+IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp', '.gif', '.webp'}
 
 
 def load_known_faces(known_dir):
     """
     Read images from a directory and return encodings and labels.
     Each subdirectory name is treated as the label.
+    Hidden files and files that are not images are skipped.
     """
     known_encodings = []
     known_labels = []
-    for label in os.listdir(known_dir):
+    for label in sorted(os.listdir(known_dir)):
         subdir = os.path.join(known_dir, label)
-        if not os.path.isdir(subdir):
+        if label.startswith('.') or not os.path.isdir(subdir):
             continue
-        for img_name in os.listdir(subdir):
+        for img_name in sorted(os.listdir(subdir)):
             img_path = os.path.join(subdir, img_name)
-            image = face_recognition.load_image_file(img_path)
+            _, extension = os.path.splitext(img_name)
+            if img_name.startswith('.') or extension.lower() not in IMAGE_EXTENSIONS:
+                continue
+            if not os.path.isfile(img_path):
+                continue
+            try:
+                image = face_recognition.load_image_file(img_path)
+            except (OSError, ValueError) as error:
+                print(f"Skipping {img_path}: {error}")
+                continue
             encodings = face_recognition.face_encodings(image)
             if encodings:
                 known_encodings.append(encodings[0])
                 known_labels.append(label)
+            else:
+                print(f"Skipping {img_path}: no face found")
     return known_encodings, known_labels
 
 
@@ -49,7 +65,9 @@ def recognize_faces_in_video(known_encodings, known_labels):
                     if matches[best_match_index]:
                         name = known_labels[best_match_index]
                 cv2.rectangle(frame, (left, top), (right, bottom), (0, 255, 0), 2)
-                cv2.putText(frame, name, (left, top - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
+                # Keep the label inside the picture when the face is at the top edge.
+                text_y = top - 10 if top > 20 else bottom + 20
+                cv2.putText(frame, name, (left, text_y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
             cv2.imshow('Face Recognition', frame)
             if cv2.waitKey(1) & 0xFF == ord('q'):
                 break
@@ -58,7 +76,18 @@ def recognize_faces_in_video(known_encodings, known_labels):
         cv2.destroyAllWindows()
 
 
-if __name__ == "__main__":
+def main():
     known_faces_directory = "known_faces"
+    if not os.path.isdir(known_faces_directory):
+        print(f"The folder '{known_faces_directory}' was not found. "
+              "Create it and add one subfolder with photos per person (see README).")
+        return 1
     encodings, labels = load_known_faces(known_faces_directory)
+    if not encodings:
+        print("No known faces were loaded, so every face will be shown as 'Unknown'.")
     recognize_faces_in_video(encodings, labels)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
