@@ -21,8 +21,10 @@ This repository contains a Python program for real time face recognition using a
 Install dependencies with:  
   
 ```
-pip install face_recognition opencv_python
-```  
+pip install -r requirements.txt
+```
+
+`face_recognition` is built on dlib, which needs CMake and a C++ compiler during installation (on macOS: `brew install cmake`).  
   
 ## Usage  
   
