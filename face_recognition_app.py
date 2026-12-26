@@ -3,8 +3,25 @@ import sys
 
 import cv2
 import face_recognition
+import numpy as np
+from PIL import Image, ImageOps
 
 IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp', '.gif', '.webp'}
+
+
+def load_photo(path):
+    """
+    Load a photo as an RGB array, turned the right way up.
+    Phones often store portrait photos sideways together with a note (EXIF) how
+    to turn them. Without turning, no face is found in such a photo.
+    """
+    with Image.open(path) as image:
+        image.load()  # a damaged picture must fail here, not inside the try below
+        try:
+            image = ImageOps.exif_transpose(image)
+        except Exception:
+            pass  # damaged EXIF data (Pillow raises many different errors): use the photo as it is
+        return np.array(image.convert("RGB"))
 
 
 def load_known_faces(known_dir):
@@ -27,7 +44,7 @@ def load_known_faces(known_dir):
             if not os.path.isfile(img_path):
                 continue
             try:
-                image = face_recognition.load_image_file(img_path)
+                image = load_photo(img_path)
             except (OSError, ValueError) as error:
                 print(f"Skipping {img_path}: {error}")
                 continue
