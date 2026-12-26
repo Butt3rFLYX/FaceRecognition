@@ -60,16 +60,18 @@ def load_known_faces(known_dir):
 def recognize_faces_in_video(known_encodings, known_labels):
     """
     Open the default camera and process each frame to find and recognize faces.
+    Returns True if the user ended the program and False if the camera failed.
     """
     video_capture = cv2.VideoCapture(0)
     if not video_capture.isOpened():
         print("Unable to access camera")
-        return
+        return False
     try:
         while True:
             ret, frame = video_capture.read()
             if not ret:
-                break
+                print("The camera stopped sending pictures.")
+                return False
             rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             face_locations = face_recognition.face_locations(rgb_frame)
             face_encodings = face_recognition.face_encodings(rgb_frame, face_locations)
@@ -87,7 +89,7 @@ def recognize_faces_in_video(known_encodings, known_labels):
                 cv2.putText(frame, name, (left, text_y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
             cv2.imshow('Face Recognition', frame)
             if cv2.waitKey(1) & 0xFF == ord('q'):
-                break
+                return True
     finally:
         video_capture.release()
         cv2.destroyAllWindows()
@@ -102,9 +104,11 @@ def main():
     encodings, labels = load_known_faces(known_faces_directory)
     if not encodings:
         print("No known faces were loaded, so every face will be shown as 'Unknown'.")
-    recognize_faces_in_video(encodings, labels)
-    return 0
+    return 0 if recognize_faces_in_video(encodings, labels) else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print("\nCancelled.")

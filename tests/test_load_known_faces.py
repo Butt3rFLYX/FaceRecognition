@@ -112,12 +112,18 @@ def test_main_explains_missing_folder(tmp_path, monkeypatch, capsys):
     assert called == []
 
 
-def test_main_starts_video_with_loaded_faces(tmp_path, monkeypatch, fake_lib):
+@pytest.mark.parametrize("camera_works, exit_code", [(True, 0), (False, 1)])
+def test_main_starts_video_with_loaded_faces(tmp_path, monkeypatch, fake_lib, camera_works, exit_code):
     (tmp_path / "known_faces" / "alice").mkdir(parents=True)
     save_photo(tmp_path / "known_faces" / "alice" / "a.jpg")
     monkeypatch.chdir(tmp_path)
     called = []
-    monkeypatch.setattr(face_recognition_app, "recognize_faces_in_video", lambda *a: called.append(a))
 
-    assert face_recognition_app.main() == 0
-    assert called and called[0][1] == ["alice"]
+    def fake_video(encodings, labels):
+        called.append(labels)
+        return camera_works
+
+    monkeypatch.setattr(face_recognition_app, "recognize_faces_in_video", fake_video)
+
+    assert face_recognition_app.main() == exit_code
+    assert called == [["alice"]]
