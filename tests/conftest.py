@@ -15,18 +15,12 @@ sys.modules.setdefault("cv2", fake_cv2)
 class FakeFaceRecognition(types.ModuleType):
     def __init__(self):
         super().__init__("face_recognition")
-        self.loaded = []
-
-    def load_image_file(self, path):
-        if path.endswith("broken.jpg"):
-            raise OSError("cannot identify image file")
-        self.loaded.append(path)
-        return path
+        self.images = []
 
     def face_encodings(self, image, locations=None):
-        if image.endswith("noface.jpg"):
-            return []
-        return [f"encoding of {image}"]
+        """A completely black image counts as a photo without a face."""
+        self.images.append(image)
+        return ["encoding"] if image.any() else []
 
 
 sys.modules["face_recognition"] = FakeFaceRecognition()

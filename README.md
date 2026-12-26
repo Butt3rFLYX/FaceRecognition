@@ -43,6 +43,6 @@ Only use photos of people who agreed to it. The `known_faces` folder is listed i
 The tests replace the camera and the face recognition library with small stand-ins, so they run without a webcam and without installing `face_recognition`:
 
 ```
-python -m pip install pytest
+python -m pip install pytest numpy pillow
 python -m pytest
 ```
