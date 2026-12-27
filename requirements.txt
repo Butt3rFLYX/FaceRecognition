@@ -1,2 +1,3 @@
 face_recognition>=1.3
 opencv-python>=4.8
+# numpy and Pillow are installed together with face_recognition

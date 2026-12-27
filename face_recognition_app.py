@@ -3,8 +3,25 @@ import sys
 
 import cv2
 import face_recognition
+import numpy as np
+from PIL import Image, ImageOps
 
 IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp', '.gif', '.webp'}
+
+
+def load_photo(path):
+    """
+    Load a photo as an RGB array, turned the right way up.
+    Phones often store portrait photos sideways together with a note (EXIF) how
+    to turn them. Without turning, no face is found in such a photo.
+    """
+    with Image.open(path) as image:
+        image.load()  # a damaged picture must fail here, not inside the try below
+        try:
+            image = ImageOps.exif_transpose(image)
+        except Exception:
+            pass  # damaged EXIF data (Pillow raises many different errors): use the photo as it is
+        return np.array(image.convert("RGB"))
 
 
 def load_known_faces(known_dir):
@@ -27,7 +44,7 @@ def load_known_faces(known_dir):
             if not os.path.isfile(img_path):
                 continue
             try:
-                image = face_recognition.load_image_file(img_path)
+                image = load_photo(img_path)
             except (OSError, ValueError) as error:
                 print(f"Skipping {img_path}: {error}")
                 continue
@@ -43,16 +60,18 @@ def load_known_faces(known_dir):
 def recognize_faces_in_video(known_encodings, known_labels):
     """
     Open the default camera and process each frame to find and recognize faces.
+    Returns True if the user ended the program and False if the camera failed.
     """
     video_capture = cv2.VideoCapture(0)
     if not video_capture.isOpened():
         print("Unable to access camera")
-        return
+        return False
     try:
         while True:
             ret, frame = video_capture.read()
             if not ret:
-                break
+                print("The camera stopped sending pictures.")
+                return False
             rgb_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             face_locations = face_recognition.face_locations(rgb_frame)
             face_encodings = face_recognition.face_encodings(rgb_frame, face_locations)
@@ -70,7 +89,7 @@ def recognize_faces_in_video(known_encodings, known_labels):
                 cv2.putText(frame, name, (left, text_y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
             cv2.imshow('Face Recognition', frame)
             if cv2.waitKey(1) & 0xFF == ord('q'):
-                break
+                return True
     finally:
         video_capture.release()
         cv2.destroyAllWindows()
@@ -85,9 +104,11 @@ def main():
     encodings, labels = load_known_faces(known_faces_directory)
     if not encodings:
         print("No known faces were loaded, so every face will be shown as 'Unknown'.")
-    recognize_faces_in_video(encodings, labels)
-    return 0
+    return 0 if recognize_faces_in_video(encodings, labels) else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print("\nCancelled.")
